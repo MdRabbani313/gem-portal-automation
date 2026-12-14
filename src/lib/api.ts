@@ -15,6 +15,7 @@ export async function apiRequest<T = unknown>(
   options: RequestInit = {}
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   if (memoryToken) {
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
@@ -24,6 +25,7 @@ export async function apiRequest<T = unknown>(
 
   const res = await fetch(path, {
     ...options,
+    credentials: 'same-origin',
     headers,
   });
 
@@ -47,10 +49,11 @@ export async function apiRequest<T = unknown>(
 
 export async function downloadAuthorizedFile(path: string, fallbackFilename: string): Promise<void> {
   const headers = new Headers();
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   if (memoryToken) {
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
-  const res = await fetch(path, { headers });
+  const res = await fetch(path, { credentials: 'same-origin', headers });
   if (!res.ok) {
     let msg = 'Download failed.';
     try {

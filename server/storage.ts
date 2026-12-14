@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
+import { STORAGE_DIR } from './db.ts';
 
-export const DOCS_DIR = path.resolve(process.cwd(), 'storage', 'documents');
+export const DOCS_DIR = path.join(STORAGE_DIR, 'documents');
 
 if (!fs.existsSync(DOCS_DIR)) {
   fs.mkdirSync(DOCS_DIR, { recursive: true });

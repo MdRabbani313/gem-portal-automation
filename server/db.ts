@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_ELIGIBILITY_ITEMS,
@@ -8,15 +9,37 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
 } from './constants.ts';
 
-const STORAGE_DIR = path.resolve(process.cwd(), 'storage');
-const DB_PATH = path.join(STORAGE_DIR, 'soni_gem.db');
+function resolveStorageDir(): string {
+  const candidates = [
+    process.env.STORAGE_DIR ? path.resolve(process.env.STORAGE_DIR) : null,
+    process.env.VERCEL ? path.join(os.tmpdir(), 'soni-gem-storage') : null,
+    path.resolve(process.cwd(), 'storage'),
+    path.join(os.tmpdir(), 'soni-gem-storage'),
+  ].filter((p): p is string => Boolean(p));
 
-if (!fs.existsSync(STORAGE_DIR)) {
-  fs.mkdirSync(STORAGE_DIR, { recursive: true });
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.accessSync(dir, fs.constants.W_OK);
+      return dir;
+    } catch {
+      // Fall back to next candidate (e.g., /tmp on read-only serverless filesystems)
+    }
+  }
+  return os.tmpdir();
 }
 
+export const STORAGE_DIR = resolveStorageDir();
+const DB_PATH = path.join(STORAGE_DIR, 'soni_gem.db');
+
 export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
+try {
+  db.pragma('journal_mode = WAL');
+} catch {
+  // Ignore WAL errors on constrained filesystems
+}
 db.pragma('foreign_keys = ON');
 
 export function initDatabase(): void {

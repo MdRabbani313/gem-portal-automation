@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Building2, Lock, ShieldCheck, User as UserIcon } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Building2, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../lib/api';
 import type { AuthSession } from '../types';
 
@@ -9,33 +9,42 @@ interface AuthGateProps {
 
 export function AuthGate({ onAuthenticated }: AuthGateProps) {
   const [loadingStatus, setLoadingStatus] = useState(true);
+  const [statusError, setStatusError] = useState('');
   const [initialized, setInitialized] = useState(true);
   const [hasEnvAdminPasscode, setHasEnvAdminPasscode] = useState(false);
 
   // Simple login fields
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState('admin');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   // First-run setup fields
   const [adminUsername, setAdminUsername] = useState('admin');
   const [adminName, setAdminName] = useState('Administrator');
   const [adminPassword, setAdminPassword] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [seedDemoWorkspace, setSeedDemoWorkspace] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadStatus = useCallback(() => {
+    setLoadingStatus(true);
+    setStatusError('');
     apiRequest<{ initialized: boolean; hasEnvAdminPasscode: boolean }>('/api/auth/status')
       .then((res) => {
         setInitialized(res.initialized);
         setHasEnvAdminPasscode(res.hasEnvAdminPasscode);
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : 'Unable to reach server.');
+        setStatusError(err instanceof Error ? err.message : 'Unable to reach server.');
       })
       .finally(() => setLoadingStatus(false));
   }, []);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +53,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
     try {
       const session = await apiRequest<AuthSession>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
       setAuthToken(session.token);
       onAuthenticated(session);
@@ -63,8 +72,8 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
       const session = await apiRequest<AuthSession>('/api/auth/bootstrap', {
         method: 'POST',
         body: JSON.stringify({
-          username: adminUsername,
-          name: adminName,
+          username: adminUsername.trim() || 'admin',
+          name: adminName.trim() || 'Administrator',
           password: adminPassword,
           seedDemoWorkspace,
         }),
@@ -100,7 +109,22 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-8">
-          {!initialized ? (
+          {statusError ? (
+            <div className="space-y-4 text-center">
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3.5 py-3 text-left">
+                <div className="font-semibold mb-0.5">Server connection issue</div>
+                <div>{statusError}</div>
+              </div>
+              <button
+                type="button"
+                onClick={loadStatus}
+                className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg transition-colors"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Retry Connection
+              </button>
+            </div>
+          ) : !initialized ? (
             <form onSubmit={handleBootstrap} className="space-y-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">Initial Admin Setup</h2>
@@ -122,6 +146,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                   <input
                     type="text"
                     required
+                    autoComplete="username"
                     value={adminUsername}
                     onChange={(e) => setAdminUsername(e.target.value)}
                     placeholder="admin"
@@ -137,14 +162,24 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                 <div className="relative">
                   <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
-                    type="password"
+                    type={showAdminPassword ? 'text' : 'password'}
                     required
+                    autoFocus
                     minLength={4}
+                    autoComplete="new-password"
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter password (e.g. 12345)"
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                    placeholder="Enter admin password"
+                    className="w-full pl-9 pr-10 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword(!showAdminPassword)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 p-0.5"
+                    aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -208,7 +243,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                   <input
                     type="text"
                     required
-                    autoFocus
+                    autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="admin"
@@ -222,13 +257,23 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                 <div className="relative">
                   <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
+                    autoFocus
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                    className="w-full pl-9 pr-10 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 p-0.5"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 

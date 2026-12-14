@@ -53,6 +53,7 @@ type NavModule =
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
   const [activeModule, setActiveModule] = useState<NavModule>('dashboard');
   const [selectedTenderId, setSelectedTenderId] = useState<number | null>(null);
   const [selectedTenderTab, setSelectedTenderTab] = useState<string>('overview');
@@ -63,11 +64,31 @@ export default function App() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
+    apiRequest<AuthSession>('/api/auth/me')
+      .then((res) => {
+        if (res?.token) setAuthToken(res.token);
+        setSession(res);
+      })
+      .catch(() => {
+        setAuthToken(null);
+      })
+      .finally(() => setRestoringSession(false));
+  }, []);
+
+  useEffect(() => {
     if (!session) return;
     apiRequest<{ unreadCount: number }>('/api/notifications')
       .then((r) => setUnreadCount(r.unreadCount))
       .catch(() => {});
   }, [session, activeModule, selectedTenderId]);
+
+  if (restoringSession) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-sm text-slate-500">Restoring Soni Group GeM Tender Suite session...</div>
+      </div>
+    );
+  }
 
   if (!session) {
     return <AuthGate onAuthenticated={(s) => setSession(s)} />;
@@ -141,7 +162,12 @@ export default function App() {
     setActiveModule('tenders');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore logout network errors
+    }
     setAuthToken(null);
     setSession(null);
     setSelectedTenderId(null);
