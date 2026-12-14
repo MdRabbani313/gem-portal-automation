@@ -1,0 +1,8 @@
+{
+  "name": "Soni Group GeM Tender Suite",
+  "description": "Enterprise GeM Tender Management & Automation System for Soni Group covering discovery, eligibility, OEM coordination, multi-tier pricing approval, sales review, submission, and L1 evaluation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
